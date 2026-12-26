@@ -1,0 +1,33 @@
+22:35:38 image grafana/loki:4.0.0-rc.7 failover by docker stop | push HTTP 204
+22:37:33 == before any delete | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+22:37:33    replica 1: requests []
+22:37:33    replica 2: requests []
+22:37:33    replica 3: requests []
+22:37:33 delete a through replica 1: HTTP 204
+22:37:33 delete b through replica 2: HTTP 204
+22:40:03 == 150 s after deletes of a (follower) and b (leader) | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'c': 1, 'd': 1}
+22:40:03    replica 1: requests [('525cfabf', 'a', 'received')]
+22:40:03    replica 2: requests [('93b3f98f', 'b', 'processed')]
+22:40:03    replica 3: requests []
+22:40:03 delete c through replica 2: HTTP 204
+22:40:04 stopping leader 2
+22:40:07 failover 1: new leader 3 (the replica that took request a is 1)
+22:40:27 == failover 1, soon after | leader [3] | up [1, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+22:40:27    replica 1: requests [('525cfabf', 'a', 'received')]
+22:40:27    replica 3: requests []
+22:40:44 old leader 2 is back
+22:43:45 == failover 1, 200 s later | leader [3] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+22:43:45    replica 1: requests [('525cfabf', 'a', 'received')]
+22:43:45    replica 2: requests [('93b3f98f', 'b', 'processed'), ('5199f916', 'c', 'received')]
+22:43:45    replica 3: requests []
+22:43:45 stopping leader 3
+22:44:04 failover 2: new leader 1 (the replica that took request a is 1)
+22:44:24 == failover 2, soon after | leader [1] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+22:44:24    replica 1: requests [('525cfabf', 'a', 'processed')]
+22:44:24    replica 2: requests [('93b3f98f', 'b', 'processed'), ('5199f916', 'c', 'received')]
+22:44:24    replica 3: requests []
+22:47:25 == failover 2, 200 s later | leader [1] | up [1, 2, 3] | chunk objects {'b': 1, 'c': 1, 'd': 1}
+22:47:25    replica 1: requests [('525cfabf', 'a', 'processed')]
+22:47:25    replica 2: requests [('93b3f98f', 'b', 'processed'), ('5199f916', 'c', 'received')]
+22:47:25    replica 3: requests []
+22:47:25 replica that accepted request a became leader: True

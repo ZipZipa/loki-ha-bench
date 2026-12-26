@@ -1,0 +1,205 @@
+[
+ {
+  "label": "before any delete",
+  "t": 1798238253.07121,
+  "leader": [
+   2
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [],
+   "2": [],
+   "3": []
+  }
+ },
+ {
+  "label": "150 s after deletes of a (follower) and b (leader)",
+  "t": 1798238403.6254652,
+  "leader": [
+   2
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "525cfabf",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "93b3f98f",
+     "b",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 1, soon after",
+  "t": 1798238427.629519,
+  "leader": [
+   3
+  ],
+  "up": [
+   1,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "525cfabf",
+     "a",
+     "received"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 1, 200 s later",
+  "t": 1798238625.4462562,
+  "leader": [
+   3
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "525cfabf",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "93b3f98f",
+     "b",
+     "processed"
+    ],
+    [
+     "5199f916",
+     "c",
+     "received"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 2, soon after",
+  "t": 1798238664.8107982,
+  "leader": [
+   1
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "525cfabf",
+     "a",
+     "processed"
+    ]
+   ],
+   "2": [
+    [
+     "93b3f98f",
+     "b",
+     "processed"
+    ],
+    [
+     "5199f916",
+     "c",
+     "received"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 2, 200 s later",
+  "t": 1798238845.2769659,
+  "leader": [
+   1
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "525cfabf",
+     "a",
+     "processed"
+    ]
+   ],
+   "2": [
+    [
+     "93b3f98f",
+     "b",
+     "processed"
+    ],
+    [
+     "5199f916",
+     "c",
+     "received"
+    ]
+   ],
+   "3": []
+  }
+ }
+]
