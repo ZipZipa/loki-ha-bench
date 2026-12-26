@@ -1,0 +1,4 @@
+global: {scrape_interval: 2s, scrape_timeout: 2s}
+scrape_configs:
+  - job_name: loki
+    dns_sd_configs: [{names: ["bench-metrics"], type: A, port: 3100, refresh_interval: 2s}]
