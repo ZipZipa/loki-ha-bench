@@ -1,0 +1,23 @@
+16:19:57 image grafana/loki:4.0.0-rc.7 failover by docker stop | push HTTP 204
+16:21:34 == before any delete | leader [3] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+16:21:34    replica 1: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:21:34    replica 2: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:21:34    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:21:34 delete a through replica 1: HTTP 204
+16:21:34 delete b through replica 3: HTTP 204
+16:24:05 == 150 s after deletes of a (follower) and b (leader) | leader [3] | up [1, 2, 3] | chunk objects {'a': 1, 'c': 1, 'd': 1}
+16:24:05    replica 1: requests [('69711338', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:24:05    replica 2: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:24:05    replica 3: requests [('d6296083', 'b', 'processed')] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:24:05 delete c through replica 3: HTTP 204
+16:24:06 stopping leader 3
+16:24:08 failover 1: new leader 1 (the replica that took request a is 1)
+16:24:28 == failover 1, soon after | leader [1] | up [1, 2] | chunk objects {'a': 1, 'c': 1, 'd': 1}
+16:24:29    replica 1: requests [('69711338', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:24:29    replica 2: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:24:46 old leader 3 is back
+16:27:46 == failover 1, 200 s later | leader [1] | up [1, 2, 3] | chunk objects {'c': 1, 'd': 1}
+16:29:16    replica 1: requests [('69711338', 'a', 'processed')] | lines seen in 8 queries {'a': {'0': 2, '100': 5, 'err500': 1}, 'b': {'100': 5, 'err500': 2, '0': 1}, 'c': {'100': 4, '0': 4}, 'd': {'100': 8}}
+16:31:22    replica 2: requests [] | lines seen in 8 queries {'a': {'err500': 2, '0': 2, '100': 4}, 'b': {'0': 3, '100': 2, 'err500': 3}, 'c': {'100': 7, '0': 1}, 'd': {'100': 8}}
+16:32:42    replica 3: requests [('d6296083', 'b', 'processed'), ('84c0d141', 'c', 'received')] | lines seen in 8 queries {'a': {'0': 3, '100': 4, 'err500': 1}, 'b': {'100': 6, 'err500': 1, '0': 1}, 'c': {'0': 3, '100': 5}, 'd': {'100': 8}}
+16:32:42 replica that accepted request a became leader: True

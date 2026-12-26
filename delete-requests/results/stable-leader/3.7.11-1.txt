@@ -1,0 +1,35 @@
+image=grafana/loki:3.7.11 storage=S3 (MinIO-compatible)
+push HTTP 204
+index files in the bucket:
+[2026-12-25 06:59:06 UTC]   135B STANDARD delete_requests/delete_requests.gz
+[2026-12-25 07:00:34 UTC]   340B STANDARD index_20812/fake/1798182034695689089-compactor-1798181341000-1798181440000-3db87809.tsdb.gz
+elected compactor:
+ replica 1: 1  running=1
+ replica 2: 0  running=0
+ replica 3: 1  running=0
+mode=default
+leader=1; stream a deleted through follower=2; stream b deleted through the leader
+before delete:
+ chunk objects in S3: {'a': 1, 'b': 1, 'unknown': 0}
+ replica 1: requests=[] lines_a=[6x100 ] lines_b=[6x100 ]
+ replica 2: requests=[] lines_a=[6x100 ] lines_b=[6x100 ]
+ replica 3: requests=[] lines_a=[6x100 ] lines_b=[6x100 ]
+delete a via 2 HTTP 204
+delete b via 1 HTTP 204
+after +5s:
+ chunk objects in S3: {'a': 1, 'b': 1, 'unknown': 0}
+ replica 1: requests=[('{job="del",target="b"}', 'received')] lines_a=[6x100 ] lines_b=[6x100 ]
+ replica 2: requests=[('{job="del",target="a"}', 'received')] lines_a=[6x100 ] lines_b=[6x100 ]
+ replica 3: requests=[] lines_a=[6x100 ] lines_b=[6x100 ]
+after +120s:
+ chunk objects in S3: {'a': 1, 'b': 1, 'unknown': 0}
+ replica 1: requests=[('{job="del",target="b"}', 'processed')] lines_a=[6x100 ] lines_b=[6x100 ]
+ replica 2: requests=[('{job="del",target="a"}', 'received')] lines_a=[6x100 ] lines_b=[6x100 ]
+ replica 3: requests=[] lines_a=[6x100 ] lines_b=[6x100 ]
+after +480s:
+ chunk objects in S3: {'a': 1, 'b': 0, 'unknown': 0}
+ replica 1: requests=[('{job="del",target="b"}', 'processed')] lines_a=[2x0 4x100 ] lines_b=[1x0 5x100 ]
+ replica 2: requests=[('{job="del",target="a"}', 'received')] lines_a=[1x0 5x100 ] lines_b=[1x0 5x100 ]
+ replica 3: requests=[] lines_a=[3x0 3x100 ] lines_b=[1x0 5x100 ]
+requests stored in the shared copy (uploaded every 5 minutes):
+ delete_requests.gz {'a': False, 'b': False}

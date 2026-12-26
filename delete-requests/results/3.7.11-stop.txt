@@ -1,0 +1,64 @@
+16:42:33 image grafana/loki:3.7.11 failover by docker stop | push HTTP 204
+16:44:28 == before any delete | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+16:44:28    replica 1: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:44:28    replica 2: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:44:28    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:44:28 delete a through replica 1: HTTP 204
+16:44:28 delete b through replica 2: HTTP 204
+16:46:59 == 150 s after deletes of a (follower) and b (leader) | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'c': 1, 'd': 1}
+16:46:59    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:46:59    replica 2: requests [('16aa0a13', 'b', 'processed')] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:46:59    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:46:59 delete c through replica 2: HTTP 204
+16:47:00 stopping leader 2
+16:47:06 failover 1: new leader 3 (the replica that took request a is 1)
+16:47:27 == failover 1, soon after | leader [3] | up [1, 3] | chunk objects {'a': 1, 'c': 1, 'd': 1}
+16:47:27    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:47:27    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 8}, 'b': {'100': 8}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:47:45 old leader 2 is back
+16:50:45 == failover 1, 200 s later | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'd': 1}
+16:50:45    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 4, '0': 4}, 'b': {'0': 2, '100': 6}, 'c': {'100': 5, '0': 3}, 'd': {'100': 8}}
+16:50:45    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'100': 5, '0': 3}, 'b': {'0': 3, '100': 5}, 'c': {'100': 5, '0': 3}, 'd': {'100': 8}}
+16:50:46    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 4, '0': 4}, 'b': {'0': 4, '100': 4}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+16:50:46 stopping leader 2
+16:51:16 failover 2: new leader 2 (the replica that took request a is 1)
+16:51:37 == failover 2, soon after | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+16:51:37    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 7, '0': 1}, 'b': {'100': 7, '0': 1}, 'c': {'0': 4, '100': 4}, 'd': {'100': 8}}
+16:51:37    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'0': 2, '100': 6}, 'b': {'0': 2, '100': 6}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+16:51:37    replica 3: requests [] | lines seen in 8 queries {'a': {'0': 4, '100': 4}, 'b': {'100': 2, '0': 6}, 'c': {'100': 5, '0': 3}, 'd': {'100': 8}}
+16:54:37 == failover 2, 200 s later | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+16:54:38    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'0': 4, '100': 4}, 'b': {'0': 3, '100': 5}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+16:54:38    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'100': 7, '0': 1}, 'b': {'0': 3, '100': 5}, 'c': {'100': 5, '0': 3}, 'd': {'100': 8}}
+16:54:38    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 7, '0': 1}, 'b': {'100': 4, '0': 4}, 'c': {'100': 5, '0': 3}, 'd': {'100': 8}}
+16:54:38 stopping leader 2
+16:54:59 failover 3: new leader 3 (the replica that took request a is 1)
+16:55:19 == failover 3, soon after | leader [3] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+16:55:20    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 4, '0': 4}, 'b': {'0': 2, '100': 6}, 'c': {'100': 4, '0': 4}, 'd': {'100': 8}}
+16:55:20    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'100': 5, '0': 3}, 'b': {'0': 3, '100': 5}, 'c': {'100': 5, '0': 3}, 'd': {'100': 8}}
+16:55:20    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 5, '0': 3}, 'b': {'0': 3, '100': 5}, 'c': {'0': 3, '100': 5}, 'd': {'100': 8}}
+16:58:20 == failover 3, 200 s later | leader [3] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+16:58:21    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'0': 5, '100': 3}, 'b': {'100': 5, '0': 3}, 'c': {'100': 7, '0': 1}, 'd': {'100': 8}}
+16:58:21    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'0': 2, '100': 6}, 'b': {'0': 4, '100': 4}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+16:58:21    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 5, '0': 3}, 'b': {'100': 6, '0': 2}, 'c': {'100': 8}, 'd': {'100': 8}}
+16:58:21 stopping leader 3
+16:58:48 failover 4: new leader 2 (the replica that took request a is 1)
+16:59:09 == failover 4, soon after | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+16:59:09    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 7, '0': 1}, 'b': {'0': 2, '100': 6}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+16:59:09    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'100': 4, '0': 4}, 'b': {'100': 4, '0': 4}, 'c': {'100': 5, '0': 3}, 'd': {'100': 8}}
+16:59:09    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 7, '0': 1}, 'b': {'0': 4, '100': 4}, 'c': {'100': 4, '0': 4}, 'd': {'100': 8}}
+17:02:10 == failover 4, 200 s later | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+17:02:10    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'0': 3, '100': 5}, 'b': {'0': 3, '100': 5}, 'c': {'0': 3, '100': 5}, 'd': {'100': 8}}
+17:02:10    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'0': 4, '100': 4}, 'b': {'100': 6, '0': 2}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+17:02:10    replica 3: requests [] | lines seen in 8 queries {'a': {'0': 4, '100': 4}, 'b': {'100': 6, '0': 2}, 'c': {'100': 7, '0': 1}, 'd': {'100': 8}}
+17:02:11 stopping leader 2
+17:02:38 failover 5: new leader 2 (the replica that took request a is 1)
+17:02:59 == failover 5, soon after | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+17:02:59    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'100': 6, '0': 2}, 'b': {'100': 4, '0': 4}, 'c': {'0': 5, '100': 3}, 'd': {'100': 8}}
+17:02:59    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'100': 5, '0': 3}, 'b': {'100': 8}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+17:02:59    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 5, '0': 3}, 'b': {'100': 6, '0': 2}, 'c': {'0': 3, '100': 5}, 'd': {'100': 8}}
+17:06:00 == failover 5, 200 s later | leader [2] | up [1, 2, 3] | chunk objects {'a': 1, 'b': 1, 'c': 1, 'd': 1}
+17:06:00    replica 1: requests [('458d3742', 'a', 'received')] | lines seen in 8 queries {'a': {'0': 6, '100': 2}, 'b': {'100': 8}, 'c': {'100': 7, '0': 1}, 'd': {'100': 8}}
+17:06:00    replica 2: requests [('16aa0a13', 'b', 'processed'), ('a7ab8853', 'c', 'processed')] | lines seen in 8 queries {'a': {'100': 6, '0': 2}, 'b': {'0': 3, '100': 5}, 'c': {'0': 5, '100': 3}, 'd': {'100': 8}}
+17:06:00    replica 3: requests [] | lines seen in 8 queries {'a': {'100': 6, '0': 2}, 'b': {'0': 2, '100': 6}, 'c': {'100': 6, '0': 2}, 'd': {'100': 8}}
+17:06:00 stopping leader 2
+17:06:28 replica that accepted request a became leader: False

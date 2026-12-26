@@ -23,11 +23,36 @@ If the bucket can't be read completely, or no leader is elected, the script stop
 
 ## Results
 
-The outcome depends on which replica wins each election. Two complete runs on 4.0.0-rc.7 are in `results/`:
+A request was processed only while the replica that had accepted it was the leader. So the outcome depends on which replica wins each election.
 
-| Run | a, accepted by a non-leader | c, accepted by the leader right before it stopped |
+### Leader changes, 4.0.0-rc.7
+
+Leaders are listed in the order in which they were observed. Every run has a `.txt` log and a `.json` file in `results/`.
+
+| Run | Leaders | a: accepted by a non-leader | c: accepted by the leader right before it went away |
+|---|---|---|---|
+| `4.0.0-rc.7-stop-1` | 3, 1 | `69711338`, replica 1: `processed` after replica 1 was elected | `84c0d141`, replica 3: `received` at the end |
+| `4.0.0-rc.7-kill` | 3, 2 | `05a429ff`, replica 1: never elected, `received` at the end | `5d67c240`, replica 3: `received` at the end |
+| `4.0.0-rc.7-stop-2` | 1, 3, 2 | `66db4866`, replica 2: `processed` after replica 2 was elected | `c177c106`, replica 1: `received` at the end |
+| `4.0.0-rc.7-graceful-stop` | 2, 3, 1 | `525cfabf`, replica 1: `processed` after replica 1 was elected | `5199f916`, replica 2: `received` at the end |
+| `4.0.0-rc.7-old-leader-reelected` | 2, 3, 2, 3, 1 | `3d1d3df2`, replica 1: `processed` after replica 1 was elected | `be6e64f5`, replica 2: `processed` after replica 2 was elected again |
+
+Two more runs:
+
+- `4.0.0-rc.7-kill-no-leader` is not counted. An earlier version of the script stopped waiting after 3 minutes, before a new leader was elected.
+- `3.7.11-stop`, leaders 2, 3, 2, 3, 2: a (`458d3742`, replica 1) was still `received` at the end, because replica 1 was never elected. c (`a7ab8853`, replica 2) was processed after replica 2 was elected again.
+
+### Stable leader
+
+The logs in `results/stable-leader/` come from a simpler script without leader changes, which used the same `loki-s3.yaml`. One stream was deleted through a non-leader and one through the leader. The last check was about 10 minutes after the requests (`after +480s` in the logs counts from the previous check).
+
+| Runs | Accepted by a non-leader | Accepted by the leader |
 |---|---|---|
-| `4.0.0-rc.7-graceful-stop` | `525cfabf`: `received` until its replica was elected, then `processed` | `5199f916`: the old leader came back but was not elected again, still `received` at the end |
-| `4.0.0-rc.7-old-leader-reelected` | `3d1d3df2`: `received` through three leader changes, `processed` after the fourth, when its replica was elected | `be6e64f5`: `processed` after the old leader came back and was elected again |
+| `3.7.11-1`, `3.7.11-2`, `4.0.0-rc.7-1`, `4.0.0-rc.7-2` | `received`, chunk still in the bucket | `processed`, chunk gone |
+| `4.0.0-rc.7-main-worker` (`horizontal_scaling_mode`: replica 1 is `main`, the others are `worker`) | HTTP `404`, not accepted | `processed`, chunk gone |
 
-In both runs a request was processed only while the replica that had accepted it was the leader. The first run was made with an earlier version of the script that had the same steps.
+### Reading the logs
+
+The logs are unedited, except that lines added by the shell around the output of `4.0.0-rc.7-graceful-stop` and `4.0.0-rc.7-old-leader-reelected` were removed. Request IDs, request statuses, observed compactor leadership and chunk object counts are the evidence used in this report. The logs also include query results ("lines seen", `lines_a`, `lines_b`). These are actual responses from Loki, but the shortened test intervals may affect them. We therefore draw no conclusions about query correctness or permanent physical deletion from these observations.
+
+All logs except `4.0.0-rc.7-old-leader-reelected` were made with earlier versions of the scripts, which counted objects without checking for download errors. The control stream d was found in every check of the leader change runs.
