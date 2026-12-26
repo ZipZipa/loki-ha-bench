@@ -89,7 +89,7 @@ Needs Docker with at least 6 CPU and about 5 GB of free memory, Go 1.25+, Python
     ./suite.sh replica-kill   # one node killed under load, 6 runs
     python3 report.py out     # the tables for your runs
 
-New results go to `out/`, and runs that are already there are skipped. For a single run, call `run.sh` with the flags from `suite.sh`.
+New results go to `out/`. `NAME.summary.json` is written last, only if the run and all its checks succeeded. `suite.sh` skips a run only if this file exists, so failed runs are repeated the next time. For a single run, call `run.sh` with the flags from `suite.sh`.
 
 Each run creates containers, a volume and a network named `lokibench-<pid>` and removes only those when it ends.
 
@@ -99,6 +99,8 @@ Each run creates containers, a volume and a network named `lokibench-<pid>` and 
 - `results/oom-pairs`: the 36 runs without the Go settings and the same 36 with them (`go-`), with a [list](results/oom-pairs/README.md)
 - `results/stress`, `results/replica-kill`: the smaller series
 - `results/excluded`: the first `OH-d3-1`. The measurement finished, but a querier ran out of memory during the read-back check, so the run was repeated
-- `main.go`: the load generator. Every log line has a unique ID, `verify.py` reads them back
+- `main.go`: the load generator. Every log line has a unique ID
+- `verify.py`: reads all lines back. It fails if an expected ID is missing, if there is an unknown ID, or if an ID has two different timestamps
+- `collect.py`, `report.py`: turn the raw output into summaries, and the summaries into the tables above
 
-The published runs were made with an earlier version of `run.sh`: same load, limits and Loki settings, but fixed container names and a Prometheus that kept running between runs. For the read-back, querier memory was raised to 900 MiB after the measurement in five of the six Distributed runs.
+The published runs were made with an earlier version of the scripts: same load, limits and Loki settings, but fixed container names and a Prometheus that kept running between runs. For the read-back, querier memory was raised to 900 MiB after the measurement in five of the six Distributed runs.

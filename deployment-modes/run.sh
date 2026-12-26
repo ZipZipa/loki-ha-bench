@@ -1,57 +1,203 @@
 #!/bin/bash
-# run.sh NAME TOPOLOGY(m1|m3|m6|d3) [generator flags]
-# One run: start Loki, send logs and queries, save the numbers to out/NAME.*, remove everything that was started.
-# Every topology gets 6 CPU and 3000 MiB in total and the same limits. suite.sh has the settings of the published runs.
-set -eu
-cd "$(dirname "$0")"; N=$1; T=$2; shift 2
-RUN=lokibench-$$   # prefix and label of everything this run creates
-IMG=grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
-PROM=prom/prometheus:v3.8.0@sha256:d936808bdea528155c0154a922cd42fd75716b8bb7ba302641350f9f3eaeba09
-OUT=${OUT:-$PWD/out}; export OUT; mkdir -p "$OUT"; CFG="$OUT/$N.loki.yaml"
-[ -x ./modebench ] && [ ./modebench -nt main.go ] || go build -o modebench .
-ids(){ docker ps -aq --filter label=run=$RUN --filter label=role=loki; }
-clean(){ docker ps -aq --filter label=run=$RUN | xargs docker rm -fv >/dev/null 2>&1 || true; docker volume rm $RUN-shared >/dev/null 2>&1 || true; docker network rm $RUN >/dev/null 2>&1 || true; }
-trap clean EXIT
-docker network create --label run=$RUN $RUN >/dev/null
-docker volume create --label run=$RUN $RUN-shared >/dev/null
-docker run --rm --user 0 -v $RUN-shared:/shared --entrypoint sh $PROM -c 'chmod 777 /shared'
-docker run -d --name $RUN-prom --label run=$RUN --network $RUN -p 127.0.0.1:19091:9090 -v "$PWD/prometheus.yml:/etc/prometheus/prometheus.yml:ro" $PROM >/dev/null
-cp loki.yaml "$CFG"
-P=13200; PUSH=; QRY=
-# GOSET=1: the Go settings of the Loki Helm chart (GOMEMLIMIT = 85% of the memory limit, GOGC=80)
-goenv(){ [ -n "${GOSET:-}" ] || return 0; local m=${1%m}; echo "-e GOMEMLIMIT=$((m*85/100))MiB -e GOGC=80"; }
-node(){ # name target rf extra-aliases role(p=push q=query)
- P=$((P+1))
- docker run -d --name $RUN-$1 --hostname $1 --label run=$RUN --label role=loki --network $RUN --network-alias bench-$1 --network-alias bench-metrics $4 -p 127.0.0.1:$P:3100 --cpus $CPUS --memory $MEM --memory-swap $MEM $(goenv $MEM) \
-  -e RF=$3 -e QCONC=${QCONC:-4} -e TSDBPAR=${TSDBPAR:-128} -e BATCH=${BATCH:-50} -e FLUSH=${PRELOAD_MB:+true} -v $RUN-shared:/shared -v "$CFG:/etc/loki/bench.yaml:ro" $IMG -config.file=/etc/loki/bench.yaml -config.expand-env=true -target=$2 >/dev/null
- case $5 in *p*) PUSH=$PUSH,http://127.0.0.1:$P;; esac; case $5 in *q*) QRY=$QRY,http://127.0.0.1:$P;; esac; }
-ready(){ local p i; for p in $(seq 13201 $P); do for i in $(seq 120); do curl -sf -m 2 http://127.0.0.1:$p/ready >/dev/null && break; [ $i = 120 ] && { echo "NOT READY: port $p"; for c in $(ids); do docker logs $c 2>&1 | tail -3; done; exit 1; }; sleep 1; done; done; }
-S="--network-alias bench-seed"
-case $T in
- m1) CPUS=6; MEM=3000m; node a1 all 1 "$S" pq;;
- m3|m6) CPUS=$((6/${T#m})); MEM=$((3000/${T#m}))m; for i in $(seq ${T#m}); do node a$i all 3 "$S" pq; done;;
- d3) { awk '{print} /^common:/{print "  compactor_grpc_address: \"bench-comp:9095\""}' loki.yaml; cat dist.yaml; } > "$CFG"
-  CPUS=1; MEM=600m; for i in 1 2 3; do node ing$i ingester 3 "$S" -; done
-  CPUS=0.5; MEM=150m; for i in 1 2; do node dist$i distributor 3 "" p; done
-  CPUS=0.1; MEM=75m; node sched query-scheduler 3 "" -; CPUS=0.25; MEM=150m; node fe query-frontend 3 "" q
-  CPUS=0.75; MEM=300m; for i in 1 2; do node qr$i querier 3 "" -; done
-  CPUS=0.15; MEM=75m; node comp compactor 3 "" -;;
- *) echo "unknown topology $T"; exit 1;;
+# One benchmark run: start Loki, send logs and queries, save the numbers, remove everything.
+#
+# Usage: run.sh NAME TOPOLOGY [generator flags]
+#   TOPOLOGY  m1, m3 or m6: monolithic with 1, 3 or 6 replicas; d3: Distributed with 3 ingesters
+#
+# Every topology gets 6 CPU and 3000 MiB in total. suite.sh has the settings of the published runs.
+#
+# Environment:
+#   OUT         output folder, default ./out
+#   GOSET=1     Go settings of the Loki Helm chart: GOMEMLIMIT = 85% of the memory limit, GOGC=80
+#   VERIFY=1    read every line back after the measurement and check its ID
+#   PRELOAD_MB  first push this much 5-hour-old data
+#   KILLNODE    kill this node 50 s after the load starts, start it again 30 s later
+#   QCONC, TSDBPAR, BATCH   query limits, see loki.yaml
+#
+# OUT/NAME.summary.json is written last, only if the run and all its checks succeeded.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+LOKI_IMAGE=grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+PROM_IMAGE=prom/prometheus:v3.8.0@sha256:d936808bdea528155c0154a922cd42fd75716b8bb7ba302641350f9f3eaeba09
+
+if [ $# -lt 2 ]; then
+  sed -n '2,5p' "$0"
+  exit 1
+fi
+name=$1
+topology=$2
+shift 2
+
+export OUT=${OUT:-$PWD/out}
+run=lokibench-$$ # name prefix, network and label of everything this run creates
+result=$OUT/$name
+config=$result.loki.yaml
+first_port=13201
+last_port=13200
+push_urls=
+query_urls=
+
+# --- helpers ---
+
+loki_containers() {
+  docker ps -aq --filter "label=run=$run" --filter label=role=loki
+}
+
+clean_up() {
+  docker ps -aq --filter "label=run=$run" | xargs docker rm -fv >/dev/null 2>&1 || true
+  docker volume rm "$run-shared" >/dev/null 2>&1 || true
+  docker network rm "$run" >/dev/null 2>&1 || true
+}
+
+# start_node NAME TARGET REPLICATION_FACTOR CPUS MEMORY_MIB ROLES
+#   ROLES: any of "seed" (memberlist), "push" and "query" (gets this traffic from the generator)
+start_node() {
+  local node=$1 target=$2 rf=$3 cpus=$4 memory=$5 roles=$6
+  local options=()
+  last_port=$((last_port + 1))
+  local url=http://127.0.0.1:$last_port
+
+  case $roles in *seed*) options+=(--network-alias bench-seed) ;; esac
+  case $roles in *push*) push_urls=${push_urls:+$push_urls,}$url ;; esac
+  case $roles in *query*) query_urls=${query_urls:+$query_urls,}$url ;; esac
+  if [ -n "${GOSET:-}" ]; then
+    options+=(-e "GOMEMLIMIT=$((memory * 85 / 100))MiB" -e GOGC=80)
+  fi
+
+  docker run -d --name "$run-$node" --hostname "$node" \
+    --label "run=$run" --label role=loki \
+    --network "$run" --network-alias "bench-$node" --network-alias bench-metrics \
+    -p "127.0.0.1:$last_port:3100" \
+    --cpus "$cpus" --memory "${memory}m" --memory-swap "${memory}m" \
+    -e "RF=$rf" -e "QCONC=${QCONC:-4}" -e "TSDBPAR=${TSDBPAR:-128}" -e "BATCH=${BATCH:-50}" \
+    -e "FLUSH=${PRELOAD_MB:+true}" \
+    -v "$run-shared:/shared" -v "$config:/etc/loki/bench.yaml:ro" \
+    ${options[@]+"${options[@]}"} \
+    "$LOKI_IMAGE" -config.file=/etc/loki/bench.yaml -config.expand-env=true "-target=$target" \
+    >/dev/null
+}
+
+wait_ready() {
+  local port container
+  for port in $(seq $first_port $last_port); do
+    for _ in $(seq 120); do
+      curl -sf -m 2 "http://127.0.0.1:$port/ready" >/dev/null && continue 2
+      sleep 1
+    done
+    echo "NOT READY: port $port" >&2
+    for container in $(loki_containers); do
+      docker logs "$container" 2>&1 | tail -3 >&2
+    done
+    exit 1
+  done
+}
+
+# --- steps ---
+
+start_infrastructure() {
+  docker network create --label "run=$run" "$run" >/dev/null
+  docker volume create --label "run=$run" "$run-shared" >/dev/null
+  docker run --rm --user 0 -v "$run-shared:/shared" --entrypoint sh "$PROM_IMAGE" \
+    -c 'chmod 777 /shared'
+  docker run -d --name "$run-prom" --label "run=$run" --network "$run" \
+    -p 127.0.0.1:19091:9090 \
+    -v "$PWD/prometheus.yml:/etc/prometheus/prometheus.yml:ro" "$PROM_IMAGE" >/dev/null
+}
+
+start_monolithic() {
+  local replicas=$1 rf=$2 i
+  cp loki.yaml "$config"
+  for i in $(seq "$replicas"); do
+    start_node "a$i" all "$rf" $((6 / replicas)) $((3000 / replicas)) seed,push,query
+  done
+}
+
+start_distributed() {
+  local i
+  awk '{ print } /^common:/ { print "  compactor_grpc_address: \"bench-comp:9095\"" }' \
+    loki.yaml >"$config"
+  cat dist.yaml >>"$config"
+
+  #                                               CPU  MiB
+  for i in 1 2 3; do start_node "ing$i" ingester 3 1 600 seed; done
+  for i in 1 2; do start_node "dist$i" distributor 3 0.5 150 push; done
+  start_node sched query-scheduler 3 0.1 75 none
+  start_node fe query-frontend 3 0.25 150 query
+  for i in 1 2; do start_node "qr$i" querier 3 0.75 300 none; done
+  start_node comp compactor 3 0.15 75 none
+}
+
+# Push 5-hour-old data, then restart gracefully: its chunks and index reach the shared storage.
+preload() {
+  ./modebench -url "$push_urls" -hot 1 -hot-share 0.5 -streams 400 \
+    -steady-mb 0.1 -steady-s 1 -rate-mb 5 -backlog-mb "$PRELOAD_MB" -tail-s 1 \
+    -ts-offset 5h -seed 77 >"$result.preload" 2>/dev/null
+  loki_containers | xargs docker stop -t 90 >/dev/null
+  loki_containers | xargs docker start >/dev/null
+  wait_ready
+  sleep 10
+}
+
+kill_and_restart_node() {
+  sleep 50
+  docker kill "$run-$KILLNODE" >/dev/null
+  sleep 30
+  docker start "$run-$KILLNODE" >/dev/null
+}
+
+measure() {
+  if ! ./modebench -url "$push_urls" -query-url "$query_urls" "$@" \
+    >"$result.json" 2>"$result.err"; then
+    echo "GENERATOR FAILED" >&2
+    tail -15 "$result.err" >&2
+    exit 1
+  fi
+  sleep 3
+  # shellcheck disable=SC2046 # one argument per container ID
+  docker inspect $(loki_containers) \
+    --format '{{.Name}} oom={{.State.OOMKilled}} running={{.State.Running}}' |
+    sed "s/$run-//" >"$result.state"
+  python3 -I collect.py "$name" "$topology"
+}
+
+# The measurement is already saved. Queriers get more memory so that the check can't kill them.
+read_back() {
+  local querier
+  for querier in $(docker ps -a --filter "label=run=$run" --filter "name=$run-qr" --format '{{.Names}}'); do
+    docker update --memory 900m --memory-swap 900m "$querier" >/dev/null
+    docker start "$querier" >/dev/null
+  done
+  sleep 5
+  wait_ready
+  python3 -I verify.py "$name" "$query_urls"
+}
+
+# --- run ---
+
+mkdir -p "$OUT"
+rm -f "$result.summary.json" "$result.measured.json"
+if [ ! -x modebench ] || [ main.go -nt modebench ]; then
+  go build -o modebench .
+fi
+
+trap clean_up EXIT
+start_infrastructure
+case $topology in
+  m1) start_monolithic 1 1 ;;
+  m3) start_monolithic 3 3 ;;
+  m6) start_monolithic 6 3 ;;
+  d3) start_distributed ;;
+  *)
+    echo "unknown topology: $topology" >&2
+    exit 1
+    ;;
 esac
-ready; sleep 8
-# PRELOAD_MB: push 5-hour-old data, then restart gracefully so that its chunks and index reach the shared storage
-if [ -n "${PRELOAD_MB:-}" ]; then
- ./modebench -url ${PUSH#,} -hot 1 -hot-share 0.5 -streams 400 -steady-mb 0.1 -steady-s 1 -rate-mb 5 -backlog-mb $PRELOAD_MB -tail-s 1 -ts-offset 5h -seed 77 > "$OUT/$N.preload" 2>/dev/null
- ids | xargs docker stop -t 90 >/dev/null; ids | xargs docker start >/dev/null; ready; sleep 10
-fi
-# KILLNODE: SIGKILL one node 50 s after the start and start it again 30 s later
-if [ -n "${KILLNODE:-}" ]; then ( sleep 50; docker kill $RUN-$KILLNODE >/dev/null; sleep 30; docker start $RUN-$KILLNODE >/dev/null ) & fi
-./modebench -url ${PUSH#,} -query-url ${QRY#,} "$@" > "$OUT/$N.json" 2> "$OUT/$N.err" || { echo "GENERATOR FAILED"; tail -15 "$OUT/$N.err"; exit 1; }
-sleep 3
-docker inspect $(ids) --format '{{.Name}} oom={{.State.OOMKilled}} running={{.State.Running}}' | sed "s/$RUN-//" > "$OUT/$N.state"
-python3 -I collect.py $N $T
-# VERIFY: read every line back. The measurement is already saved; queriers get more memory so that the check can't kill them
-if [ -n "${VERIFY:-}" ]; then
- for c in $(docker ps -a --filter label=run=$RUN --format '{{.Names}}' | grep -e '-qr[0-9]' || true); do docker update --memory 900m --memory-swap 900m $c >/dev/null; docker start $c >/dev/null; done
- sleep 5; ready; python3 -I verify.py $N ${QRY#,}
-fi
+wait_ready
+sleep 8
+
+if [ -n "${PRELOAD_MB:-}" ]; then preload; fi
+if [ -n "${KILLNODE:-}" ]; then kill_and_restart_node & fi
+measure "$@"
+if [ -n "${VERIFY:-}" ]; then read_back; fi
+mv "$result.measured.json" "$result.summary.json"

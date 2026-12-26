@@ -1,0 +1,364 @@
+[
+ {
+  "label": "before any delete",
+  "t": 1798285121.763616,
+  "leader": [
+   2
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [],
+   "2": [],
+   "3": []
+  }
+ },
+ {
+  "label": "150 s after deletes of a (non-leader) and b (leader)",
+  "t": 1798285272.2700958,
+  "leader": [
+   2
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 1, soon after",
+  "t": 1798285295.845862,
+  "leader": [
+   3
+  ],
+  "up": [
+   1,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "received"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 1, 200 s later",
+  "t": 1798285493.636273,
+  "leader": [
+   2
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ],
+    [
+     "be6e64f5",
+     "c",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 2, soon after",
+  "t": 1798285533.144128,
+  "leader": [
+   2
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ],
+    [
+     "be6e64f5",
+     "c",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 2, 200 s later",
+  "t": 1798285713.653766,
+  "leader": [
+   2
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ],
+    [
+     "be6e64f5",
+     "c",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 3, soon after",
+  "t": 1798285753.0446599,
+  "leader": [
+   3
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ],
+    [
+     "be6e64f5",
+     "c",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 3, 200 s later",
+  "t": 1798285933.533661,
+  "leader": [
+   3
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "received"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ],
+    [
+     "be6e64f5",
+     "c",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 4, soon after",
+  "t": 1798285972.968247,
+  "leader": [
+   1
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "processed"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ],
+    [
+     "be6e64f5",
+     "c",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ },
+ {
+  "label": "failover 4, 200 s later",
+  "t": 1798286153.439338,
+  "leader": [
+   1
+  ],
+  "up": [
+   1,
+   2,
+   3
+  ],
+  "objects": {
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "replicas": {
+   "1": [
+    [
+     "3d1d3df2",
+     "a",
+     "processed"
+    ]
+   ],
+   "2": [
+    [
+     "36015f1f",
+     "b",
+     "processed"
+    ],
+    [
+     "be6e64f5",
+     "c",
+     "processed"
+    ]
+   ],
+   "3": []
+  }
+ }
+]
