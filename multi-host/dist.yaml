@@ -1,0 +1,2 @@
+frontend: {scheduler_address: "${SCHEDULER}"}
+frontend_worker: {scheduler_address: "${SCHEDULER}"}

@@ -3,3 +3,5 @@ modebench
 __pycache__/
 .DS_Store
 delete-requests/failover-*
+hosts.env
+s3.env

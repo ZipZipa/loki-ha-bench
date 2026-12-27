@@ -12,6 +12,10 @@ All experiments ran on a single laptop with a synthetic workload, three runs for
 - The Distributed results depend on how the CPU and memory are split between the components.
 - With three runs per case, the tables show ranges, not statistics.
 
+## Correction
+
+The "queries over recent data" results overstate the effect of queries. Those runs used a fresh start, and there the generator, which fills almost all streams at the same rate, causes push latency spikes even without queries. Don't compare the recent-data and old-data columns with each other. See [`multi-host`](../multi-host) for the tests.
+
 ## Results
 
 These tables are the output of `python3 report.py`.

@@ -1,0 +1,10 @@
+/ing1 oom=false running=true
+/ing2 oom=false running=true
+/ing3 oom=false running=true
+/dist1 oom=false running=true
+/dist2 oom=false running=true
+/sched oom=false running=true
+/comp oom=false running=true
+/fe oom=false running=true
+/qr1 oom=false running=true
+/qr2 oom=false running=true
