@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: If you use these scripts or results, please cite them as below.
+title: "loki-ha-bench: tests of Grafana Loki deployment modes"
+abstract: >-
+  Scripts, protocols and raw results of tests of Grafana Loki: delete requests with
+  several monolithic replicas, and write latency with monolithic replicas and in
+  Distributed mode, on one machine and on several hosts with S3 storage.
+type: software
+authors:
+  - family-names: Gorcheev
+    given-names: Artem
+    affiliation: Independent Researcher
+    orcid: https://orcid.org/0009-0001-2768-6378
+version: 1.0.0
+license: MIT
+repository-code: https://github.com/ZipZipa/loki-ha-bench
+keywords:
+  - Grafana Loki
+  - benchmarking
+  - write latency
+  - log storage
+  - reproducibility
