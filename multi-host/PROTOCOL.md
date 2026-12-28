@@ -90,3 +90,23 @@ VM disks are network volumes, the hosts are shared with other tenants, the load 
   3. PF: held. `MemChunk.cut` accounts for about 99% (m3) and 94% (d3) of the CPU time added in the stall profiles.
 
   In each of the 3 B128-d3 runs one ingester (600 MiB) was killed for memory during the read-back, 2-3 minutes after the measurement ended. The measurements are not affected and all IDs were still found through the other replicas.
+- 2026-12-27, before the runs with unequal streams. **Do the conclusions about the setups hold with unequal stream rates?** The main series used equal rates, which cause compression stalls, and prepared the two query cases differently (a fresh start for recent data, old data and a restart for old data). Now both are the same in every run: `-uneven`, old data loaded first, Loki restarted. Only the queried data and the setup differ.
+
+  | Case | Data the queries read | Queries per minute |
+  |---|---|---|
+  | UR15 | recent | 15 |
+  | UH15 | about 5 hours old | 15 |
+
+  Both setups, 5 runs each: 20 runs, in a random order inside blocks of 4 (order-unequal.txt). The load of the old data itself is the same as in the main series. Measures and exclusion rules don't change. The baseline is the minute before the queries in the same run.
+
+  Expectations, written before the runs:
+  1. UH15: p99 push latency during the queries is lower with Distributed than with 3 replicas, as in OH15.
+  2. UR15: Distributed is not better than 3 replicas, as in OB15 and PR15.
+  3. No stalls at 20 and 108 s: in both cases p99 is lower than in the matching runs with equal rates (UR15 against PR15, UH15 against OH15).
+
+  A setup is called better in a case only if its p99 is lower in all 5 blocks. Otherwise the result is "no clear difference". Results are reported whether or not they match.
+- 2026-12-28, results of the runs with unequal streams. All 20 runs finished on 2026-12-27 at the first attempt, none is excluded, 0 of 26,224,106 line IDs missing, no OOM kills, no failed requests.
+  1. UH15: held by the rule. Distributed had a lower p99 in all 5 blocks, median 76 against 219 ms. In block 5 the difference was only 95 against 97 ms.
+  2. UR15: held. Distributed was lower in 1 of 5 blocks, median 304 against 261 ms: no clear difference by the rule.
+  3. Held only in part. No stalls at 20 and 108 s without queries were expected here and none are visible as a fixed pattern, but p99 was not lower in every matching case: UH15 against OH15 is 76 against 106 ms with Distributed and 219 against 176 ms with 3 replicas; UR15 against PR15 is 304 against 321 and 261 against 267 ms, with overlapping ranges.
+  Noticed while reading these results, not planned: the generator starts one push every second and a query every 4 s from the same clock, so in every run about 30 pushes start within a few milliseconds of a query. With queries over recent data these pushes are slow in most runs (median 90-190 ms) but not in UR15-m3-5, UR15-d3-1 and PR15-d3-1 (about 30 ms), and those runs also have the lowest p99 of their case or close to it. With old data they are not slow (median 26-31 ms). The offset in time is the same in slow and fast runs, so it doesn't explain the difference. The cause is not known, and the effect of this alignment was not tested.

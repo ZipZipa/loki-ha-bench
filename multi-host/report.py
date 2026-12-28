@@ -107,7 +107,7 @@ def profile_table():
 
 def check_line():
     sent = missing = failed = runs = 0
-    for series in ("main", "control", "mechanism"):
+    for series in ("main", "control", "mechanism", "unequal"):
         for path in glob.glob(f"{RESULTS}/{series}/*.summary.json"):
             with open(path) as f:
                 summary = json.load(f)
@@ -133,6 +133,16 @@ def main():
             ("main", "OH30", "Old data loaded, restart, 30 queries/min over old data"),
             ("mechanism", "UN", "Fresh start, no queries, unequal stream rates"),
             ("mechanism", "B128", "Fresh start, no queries, 128 KiB blocks"),
+            (
+                "unequal",
+                "UH15",
+                "Old data loaded, restart, 15 queries/min over old data, unequal stream rates",
+            ),
+            (
+                "unequal",
+                "UR15",
+                "Old data loaded, restart, 15 queries/min over recent data, unequal stream rates",
+            ),
         ]
     )
     print("\n### Stalls without queries\n")
